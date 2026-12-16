@@ -1,0 +1,38 @@
+\section{Sécurité, risques et éthique}\label{sec:securite}
+\redacteur{\acompleter[nom]}
+
+\consigne{Reprenez les risques déclarés en semaine 1 et dites ce que sont devenues les parades. Critère P6 de la grille.}
+
+\begin{table}[H]\centering
+\caption{Risques et parades}\label{tab:risques}
+\small
+\begin{tabularx}{\linewidth}{XXl}
+\toprule
+\textbf{Risque} & \textbf{Parade mise en place} & \textbf{Testée ?} \\
+\midrule
+L'agent agit alors que personne ne l'a demandé & Aucune action sans \texttt{allow\_remediation} explicite ; sinon le plan est journalisé et l'incident escaladé & oui \\
+L'agent agit pendant un incident de sécurité & Un signal de l'agent sécurité bloque toute action, même si la cause est trouvée & oui \\
+Mauvais diagnostic suivi d'une mauvaise action & Seuil de confiance 0,3 ; une seule action par incident ; vérification HTTP et métriques ; escalade si échec & oui \\
+Fausse réussite (incident déclaré résolu à tort) & Double condition de vérification (latence et métriques, score divisé par deux) ; contrôle forcé « mauvaise action » dans le pipeline & oui (0/60) \\
+Action sur un service qui stocke des données & Services \texttt{db}, \texttt{mongo}, \texttt{mysql}, \texttt{redis}, \texttt{rabbitmq} réservés à un humain & oui \\
+L'API sert à viser une machine externe ou un fichier arbitraire & Champs Pydantic stricts (\texttt{extra="forbid"}), scénarios énumérés, identifiants RCAEval validés par expression régulière ; actions limitées à la mini-boutique locale & oui \\
+Modèle dégradé livré par erreur & Seuils de promotion vérifiés par DVC et par la CI & oui \\
+Modèle incompatible après une mise à jour & Versions figées ; version de scikit-learn enregistrée avec le modèle & non (documenté) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Garde-fous sur les actions de l'agent}
+\begin{itemize}[noitemsep]
+  \item \textbf{Liste blanche} : six actions possibles, une par type de panne (\texttt{remediation.ACTIONS}), sur la seule mini-boutique locale.
+  \item \textbf{Validation humaine} : autorisation explicite par incident (case à cocher ou champ de l'API). La sonde automatique n'agit que sur le laboratoire.
+  \item \textbf{Abstention} : sous un score de 0,3, ou face à un service protégé, l'agent n'agit pas.
+  \item \textbf{Une seule tentative} : après un échec de vérification, l'agent fait un second diagnostic pour aider l'opérateur, puis escalade, sans nouvelle action.
+  \item \textbf{Journalisation} : chaque étape (mesures, hypothèses et scores, rapports des agents, plan, autorisation, action, vérification, verdict) est enregistrée dans SQLite et consultable dans le tableau de bord ; seules les résolutions vérifiées alimentent la mémoire.
+\end{itemize}
+
+\subsection{Gestion des secrets et des données personnelles}
+L'application n'utilise aucun secret : ni clé d'API, ni service externe, ni modèle distant. Elle n'écoute que sur l'interface locale par défaut, et Compose ne publie le port que sur \texttt{127.0.0.1}. Le jeu RCAEval ne contient que des métriques techniques d'applications de démonstration : aucune donnée personnelle. Le conteneur s'exécute sous un utilisateur non privilégié.
+
+\subsection{Limites et usages à éviter}
+L'agent n'est pas prévu pour agir seul sur un système de production : l'effet de ses actions n'a été mesuré que sur un rejeu d'enregistrements et sur un serveur de laboratoire. Il ne doit pas être utilisé pour des pannes hors des six types appris, ni sur un système dont les métriques diffèrent du schéma RE2. Ses scores ne sont pas des probabilités calibrées : le seuil de 0,3 a été fixé à partir de la validation croisée et doit être revu pour tout autre système.

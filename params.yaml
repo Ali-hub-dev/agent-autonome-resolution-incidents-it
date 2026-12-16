@@ -1,0 +1,43 @@
+# Paramètres versionnés lus par DVC et par build_features.py, train.py, evaluate_model.py.
+data:
+  # Apprentissage : deux autres systèmes + la 3e répétition d'Online Boutique.
+  train_suites: [RE2-SS, RE2-TT]
+  train_ob_repetitions: [3]
+  # Test tenu à l'écart : répétitions 1 et 2 d'Online Boutique (60 incidents, dont les 40 de l'évaluation des règles).
+  test_ob_repetitions: [1, 2]
+
+features:
+  window_seconds: 300
+  # Ajoute pour chaque incident une paire de fenêtres saines (tous les services étiquetés « none »).
+  healthy_examples: true
+
+train:
+  seed: 42
+  cv_folds: 5
+  # Métrique de sélection calculée par validation croisée groupée par incident.
+  selection_metric: cv_exact_rate
+  # Modèles écartés s'ils signalent une panne sur plus de 10 % des fenêtres saines.
+  max_cv_false_alarm_rate: 0.1
+  candidates:
+    logreg:
+      C: 0.5
+    random_forest:
+      n_estimators: 400
+      max_depth: 12
+      min_samples_leaf: 2
+    hist_gradient_boosting:
+      max_iter: 300
+      learning_rate: 0.05
+      max_leaf_nodes: 15
+      l2_regularization: 1.0
+
+guardrail:
+  # En dessous de ce score, l'agent n'affirme rien et escalade vers un humain.
+  min_confidence: 0.3
+
+promotion:
+  # Part maximale de fenêtres saines du test sur lesquelles l'agent signale une panne.
+  max_false_alarm_rate: 0.1
+  # Le modèle n'est promu que s'il fait au moins aussi bien que les règles sur le jeu de test.
+  min_exact_rate: 0.6
+  min_service_top3_rate: 0.85

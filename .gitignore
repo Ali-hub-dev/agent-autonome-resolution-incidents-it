@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+.coverage
+var/
+/incidents.jsonl
+/incidents.sqlite3*
+/build/
+/dist/
+/*.egg-info/
+/data/evaluation/rcaeval/
+/.dvc/cache/
+/.dvc/tmp/
+/.dvc/config.local
+/data/training/
+/data/features/
+
+# Configuration locale de l’outil de développement
+.claude/
+
+# Présentation avec les noms de l’équipe : gardée hors du dépôt public
+*.pptx

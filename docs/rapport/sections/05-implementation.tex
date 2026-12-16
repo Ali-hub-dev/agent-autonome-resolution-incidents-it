@@ -1,0 +1,79 @@
+\section{Implémentation}\label{sec:impl}
+\redacteur{\acompleter[nom]}
+
+\consigne{Ne recopiez pas votre code : le dépôt est là pour ça. Montrez l'organisation du code, les points d'entrée de l'API et deux ou trois extraits courts (moins de 20 lignes) qui éclairent un choix important. Les prompts complets vont en annexe.}
+
+\subsection{Organisation du dépôt}
+\begin{lstlisting}[language={}, numbers=none, caption={Arborescence commentée (fichiers principaux)}]
+prepare_training.py   # telechargement RCAEval epingle (SHA-256)
+build_features.py     # tables de variables, decoupage apprentissage/test
+incident_ml.py        # variables, classement des services, DiagnosticAgent
+train.py              # 3 modeles, validation croisee groupee, MLflow
+evaluate_model.py     # test tenu a l'ecart, comparaison aux regles, seuils
+evaluate_agent.py     # boucle diagnostic -> action -> verification
+remediation.py        # catalogue d'actions, rejeu, verification
+incident_lab.py       # mini-boutique : serveur HTTP reel + metriques
+incident_engine.py    # coordinateur, garde-fous, memoire SQLite
+incident_monitor.py   # sonde continue (3 reponses > 250 ms)
+incident_api.py, diagnostic_api.py, web/   # FastAPI et tableau de bord
+dvc.yaml, params.yaml # pipeline et parametres versionnes
+models/diagnostic.joblib, metrics/        # modele promu et mesures
+test_*.py             # 47 tests
+\end{lstlisting}
+
+\subsection{API}
+
+\begin{table}[H]\centering
+\caption{Points d'entrée de l'API}\label{tab:api}
+\small
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Rôle} \\
+\midrule
+GET & \texttt{/api/v1/health} & Vérification de l'état du service \\
+GET & \texttt{/api/v1/monitoring} & État de la sonde continue, dernière mesure, dernier incident automatique \\
+POST & \texttt{/api/v1/incidents} & Lance un scénario du laboratoire (\texttt{scenario}, \texttt{allow\_remediation}) et renvoie le verdict et le journal \\
+GET & \texttt{/api/v1/incidents} & Historique des incidents (paramètre \texttt{limit}, 1 à 100) \\
+GET & \texttt{/api/v1/incidents/\{id\}} & Détail d'un incident : mesures, indices, étapes, verdict \\
+GET & \texttt{/api/v1/diagnostic/model} & Fiche du modèle : version, paramètres, scores de validation et de test \\
+GET & \texttt{/api/v1/diagnostic/cases} & Incidents RCAEval de démonstration disponibles \\
+POST & \texttt{/api/v1/diagnostic} & Lance l'agent sur un incident RCAEval rejoué (\texttt{case}, \texttt{allow\_remediation}) \\
+GET & \texttt{/api/v1/diagnostic/history} & Dernières exécutions de l'agent sur RCAEval \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Extraits significatifs}
+
+\begin{lstlisting}[language=Python, caption={Classement des services : la cause est le service le moins « sain »}, label={lst:rank}]
+def rank_hypotheses(model, candidates, top=3):
+    probabilities = model.predict_proba(candidates.to_numpy(dtype=float))
+    classes = list(model.classes_)
+    none_index = classes.index(NONE)
+    fault_indexes = [i for i, name in enumerate(classes) if name != NONE]
+    scores = 1.0 - probabilities[:, none_index]
+    order = np.argsort(-scores, kind="stable")[:top]
+    hypotheses = []
+    for i in order:
+        best = max(fault_indexes, key=lambda j: probabilities[i, j])
+        hypotheses.append(Hypothesis(service=str(candidates.index[i]),
+                                     fault=classes[best], score=float(scores[i]), ...))
+    return hypotheses
+\end{lstlisting}
+
+L'extrait~\ref{lst:rank} montre la formulation retenue. Plutôt que de prédire directement « quel service parmi $n$ », ce qui dépendrait du nombre et du nom des services, le modèle classe chaque service séparément parmi sept classes (\texttt{none} et les six pannes). Le score de panne d'un service vaut $1 - P(\texttt{none})$ ; le service de score maximal est la cause racine et sa classe de panne la plus probable donne l'action. Cette formulation permet d'apprendre sur des systèmes de 15 ou 68 services et d'appliquer le modèle à un système de 12 services.
+
+\begin{lstlisting}[language=Python, caption={Vérification après action : deux conditions}, label={lst:verif}]
+def recovered(initial_score, check):
+    leader = check["hypotheses"][0]["score"]
+    return check["decision"] != "diagnosis" and leader <= RECOVERY_RATIO * initial_score
+
+# dans run_incident, apres l'action :
+after = [probe("/service") for _ in range(SAMPLE_COUNT)]
+check = agent.diagnose_windows(*state.inspect_metrics())
+metrics_ok = recovered(diagnosis["hypotheses"][0]["score"], check)
+if healthy(after) and metrics_ok:
+    report("resolved", ...)
+\end{lstlisting}
+
+L'extrait~\ref{lst:verif} montre la vérification. Un incident n'est déclaré résolu que si le service répond à nouveau sous 250\,ms \emph{et} si le modèle ne voit plus aucun service anormal, avec un score au moins divisé par deux par rapport au diagnostic initial (\texttt{RECOVERY\_RATIO} = 0,5). La seconde condition est née d'une erreur mesurée (section~\ref{sec:eval}) : sans elle, une mauvaise action sur une panne au signal faible passait pour une réussite.

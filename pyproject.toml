@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools==81.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "incident-it-agent"
+version = "1.1.0"
+description = "Agent local de détection et de résolution d’incidents HTTP"
+readme = "README.md"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[project.scripts]
+incident-lab = "incident_lab:main"
+incident-api = "incident_api:main"
+
+[tool.setuptools]
+py-modules = ["incident_api", "incident_engine", "incident_lab", "incident_monitor", "incident_ml", "diagnostic_api", "remediation"]
+packages = ["web"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.package-data]
+web = ["*.html", "*.css", "*.js"]

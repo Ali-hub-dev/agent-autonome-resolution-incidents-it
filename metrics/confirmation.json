@@ -1,0 +1,15 @@
+{
+  "cases": 20,
+  "service_exact": 20,
+  "fault_exact": 15,
+  "exact": 15,
+  "exact_rate": 0.75,
+  "abstentions": 0,
+  "baseline_exact": 14,
+  "improvements": 1,
+  "regressions": 0,
+  "exact_cpu": 5,
+  "exact_mem": 2,
+  "exact_disk": 3,
+  "exact_delay": 5
+}

@@ -1,0 +1,62 @@
+\section{Architecture}\label{sec:archi}
+\redacteur{\acompleter[nom]}
+
+\consigne{Le schéma est obligatoire. Partez du schéma Mermaid du livrable 3, exportez-le en PDF ou PNG (par exemple sur mermaid.live) et placez-le dans \texttt{figures/}. Chaque composant du schéma est expliqué dans le texte et chaque choix technique est justifié face à au moins une alternative.}
+
+\insererfigure{architecture.png}{0.98}{Architecture du système. En haut, la chaîne d'apprentissage ; en bas, la boucle de l'agent dans le laboratoire en direct.}{fig:architecture}
+
+La figure~\ref{fig:architecture} comporte deux parties. En haut, la chaîne d'apprentissage hors ligne : le pipeline DVC télécharge RCAEval, calcule les variables, entraîne et compare trois modèles suivis dans MLflow, puis ne promeut le meilleur dans \texttt{models/diagnostic.joblib} que s'il passe les seuils de qualité. En bas, la boucle en ligne : la sonde surveille la mini-boutique, le coordinateur interroge quatre agents, les garde-fous décident si une action est permise, l'action est appliquée puis vérifiée, et tout est enregistré dans SQLite et exposé par l'API et le tableau de bord.
+
+\textbf{La mini-boutique.} Le laboratoire démarre un vrai serveur HTTP local. Sa route \texttt{/service} répond en 30\,ms lorsque tout va bien et en 550\,ms lorsqu'une panne est active ; la sonde mesure ce temps sur le réseau local. Les métriques de ses 12 services proviennent de trois incidents de test RCAEval réels, rejoués en accéléré : l'agent observe cinq minutes de métriques sans attendre cinq minutes. La panne active n'est connue que du laboratoire. Quand l'agent applique la bonne action sur le bon service, la panne disparaît : le serveur redevient réellement rapide et les métriques rejouées redeviennent normales (des mesures normales réelles, prises plus tôt dans l'enregistrement).
+
+\subsection{Composants}
+
+\begin{table}[H]\centering
+\caption{Composants et choix techniques}\label{tab:composants}
+\small
+\begin{tabularx}{\linewidth}{lllX}
+\toprule
+\textbf{Composant} & \textbf{Technologie} & \textbf{Alternative écartée} & \textbf{Justification} \\
+\midrule
+Modèle & Forêt aléatoire \citep{breiman2001,sklearn} & Régression logistique ; gradient boosting & À précision égale (86,7\,\%), la régression logistique déclenche 37,6\,\% de fausses alertes sur des périodes saines ; le gradient boosting est moins précis (82,9\,\%). Voir section~\ref{sec:eval}. \\
+Approche & Classifieur par service & Règles écrites à la main ; LLM & Les règles plafonnent à 45\,\% sur le test et ignorent deux types de panne. Un LLM ne lit pas directement des séries de 1\,441 points par service, coûte à chaque appel et ses sorties sont plus difficiles à mesurer. \\
+Mémoire & SQLite & Base vectorielle (RAG) & Les résolutions se retrouvent par une clé exacte (\texttt{service:panne}) ; une recherche sémantique n'apporte rien et ajoute un service à déployer. \\
+API & FastAPI \citep{fastapi} & Flask & Validation des requêtes par Pydantic (scénarios et identifiants contrôlés), documentation Swagger générée. \\
+Interface & HTML, CSS, JavaScript servis par l'API & Streamlit & Un seul conteneur, aucune dépendance supplémentaire, rafraîchissement de la surveillance par appels périodiques. \\
+Pipeline & DVC \citep{dvc} + MLflow \citep{mlflow} & Scripts lancés à la main & Une commande reconstruit données, modèle et métriques ; chaque expérience est tracée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Parcours d'une requête}
+Prenons le scénario « Sauvegarde en cours », lancé depuis le tableau de bord avec l'autorisation cochée.
+\begin{enumerate}[noitemsep]
+  \item Le navigateur envoie \texttt{POST /api/v1/incidents} avec \texttt{\{"scenario":"slow", "allow\_remediation":true\}}. Pydantic refuse tout champ inconnu, donc toute cible externe.
+  \item L'API crée la mini-boutique : une sauvegarde sature le CPU de \texttt{currencyservice}, et \texttt{/service} répond en 550\,ms.
+  \item Le coordinateur (\texttt{run\_incident}) mesure trois réponses (environ 550\,ms chacune, au-dessus du seuil de 250\,ms).
+  \item Les quatre agents travaillent en parallèle ; l'agent métriques transmet les deux fenêtres de métriques au modèle, qui classe les 12 services et désigne \texttt{currencyservice / cpu}.
+  \item Les garde-fous passent : pas de signal de sécurité, score au-dessus de 0,3, service sans données, autorisation présente. Le plan cite les résolutions passées de même cause.
+  \item L'action « arrêter le processus qui sature le CPU » est appliquée sur \texttt{currencyservice}.
+  \item Vérification : trois nouvelles réponses (environ 46\,ms) et trois minutes de métriques, que le modèle juge normales. Le verdict « résolu » est enregistré dans SQLite avec toutes les étapes, et la résolution alimente la mémoire.
+  \item L'API renvoie le détail de l'incident ; le tableau de bord affiche le verdict, les six étapes, les services les plus suspects et les latences avant et après.
+\end{enumerate}
+Le même parcours a lieu sans clic quand la sonde continue détecte trois réponses lentes.
+
+\subsection{Agents et orchestration}
+\begin{table}[H]\centering
+\caption{Rôle des agents}\label{tab:agents}
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Agent} & \textbf{Ce qu'il observe ou fait} & \textbf{Poids dans la décision} \\
+\midrule
+Métriques & Interroge le modèle entraîné sur les métriques des 12 services ; renvoie les trois hypothèses les plus probables et leur score & Décide du service, du type de panne et donc de l'action \\
+Système & Liste les tâches de fond en cours (par exemple la sauvegarde) & Informatif, affiché dans le journal \\
+Réseau & Sonde la route témoin \texttt{/live} & Informatif : distingue une lenteur générale d'une lenteur du service \\
+Sécurité & Lit les signaux de sécurité, en lecture seule & Bloquant : un signal interdit toute action \\
+Coordinateur & Lance les quatre agents en parallèle (\texttt{ThreadPoolExecutor}), applique les garde-fous, exécute une action au plus et la vérifie & Seul à agir \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les agents ne communiquent pas entre eux : chacun renvoie un rapport au coordinateur, qui les fusionne dans l'événement \texttt{diagnosis} du journal. Ce choix rend chaque décision traçable et testable isolément.

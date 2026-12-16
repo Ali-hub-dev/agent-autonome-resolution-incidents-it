@@ -1,0 +1,282 @@
+schema: '2.0'
+stages:
+  donnees:
+    cmd: python prepare_rcaeval.py
+    deps:
+    - path: data/rcaeval_manifest.json
+      hash: md5
+      md5: d1e0f5e7cfa1df1d14389eec14c26a40
+      size: 20509
+    - path: prepare_rcaeval.py
+      hash: md5
+      md5: 18b0f67fbad2c03e0abfa662c02c0138
+      size: 1956
+    outs:
+    - path: data/evaluation/rcaeval
+      hash: md5
+      md5: 34fd9b5c82f78805d96b87577568ff87.dir
+      size: 19215722
+      nfiles: 120
+  reference:
+    cmd: python evaluate_rcaeval.py --metrics-only --min-exact 13 --output 
+      metrics/reference.json --track-mlflow
+    deps:
+    - path: data/evaluation/rcaeval
+      hash: md5
+      md5: 34fd9b5c82f78805d96b87577568ff87.dir
+      size: 19215722
+      nfiles: 120
+    - path: data/sample/rcaeval/cases.parquet
+      hash: md5
+      md5: de7950153642c108408d807852fa9d51
+      size: 31157
+    - path: evaluate_rcaeval.py
+      hash: md5
+      md5: 698a9697ebe57044a81e1d2ce96cbe89
+      size: 8181
+    - path: incident_engine.py
+      hash: md5
+      md5: 3fa044d36e7ab7fff4f17f1770b0a79d
+      size: 9840
+    outs:
+    - path: metrics/reference.json
+      hash: md5
+      md5: c9f273de1255146361787c73384ce071
+      size: 274
+  mise_au_point:
+    cmd: python evaluate_rcaeval.py --min-exact 14 --output 
+      metrics/mise-au-point.json --track-mlflow
+    deps:
+    - path: data/evaluation/rcaeval
+      hash: md5
+      md5: 34fd9b5c82f78805d96b87577568ff87.dir
+      size: 19215722
+      nfiles: 120
+    - path: data/sample/rcaeval/cases.parquet
+      hash: md5
+      md5: de7950153642c108408d807852fa9d51
+      size: 31157
+    - path: evaluate_rcaeval.py
+      hash: md5
+      md5: 698a9697ebe57044a81e1d2ce96cbe89
+      size: 8181
+    - path: incident_engine.py
+      hash: md5
+      md5: 3fa044d36e7ab7fff4f17f1770b0a79d
+      size: 9840
+    outs:
+    - path: metrics/mise-au-point.json
+      hash: md5
+      md5: 0c05a0eb1fe25dae483a78ebfd773f95
+      size: 273
+  confirmation:
+    cmd: python evaluate_rcaeval.py --repetition 2 --min-exact 15 --output 
+      metrics/confirmation.json --track-mlflow
+    deps:
+    - path: data/evaluation/rcaeval
+      hash: md5
+      md5: 34fd9b5c82f78805d96b87577568ff87.dir
+      size: 19215722
+      nfiles: 120
+    - path: data/sample/rcaeval/cases.parquet
+      hash: md5
+      md5: de7950153642c108408d807852fa9d51
+      size: 31157
+    - path: evaluate_rcaeval.py
+      hash: md5
+      md5: 698a9697ebe57044a81e1d2ce96cbe89
+      size: 8181
+    - path: incident_engine.py
+      hash: md5
+      md5: 3fa044d36e7ab7fff4f17f1770b0a79d
+      size: 9840
+    outs:
+    - path: metrics/confirmation.json
+      hash: md5
+      md5: 5ac06808a5c452281047ecc6607205cc
+      size: 274
+  telechargement_entrainement:
+    cmd: python prepare_training.py
+    deps:
+    - path: data/sample/rcaeval/cases.parquet
+      hash: md5
+      md5: de7950153642c108408d807852fa9d51
+      size: 31157
+    - path: prepare_training.py
+      hash: md5
+      md5: 6a28c2e9004e48b310cd538868b22d54
+      size: 4062
+    outs:
+    - path: data/training/rcaeval
+      hash: md5
+      md5: c8db3ea305a613ee138619b26c64fe7f.dir
+      size: 113719333
+      nfiles: 540
+    - path: data/training_manifest.json
+      hash: md5
+      md5: 6bd9836a9f07eda775eeb9f5109bc674
+      size: 84966
+  features:
+    cmd: python build_features.py
+    deps:
+    - path: build_features.py
+      hash: md5
+      md5: ccf0bb06845bc937e593a45220253b7a
+      size: 2379
+    - path: data/training/rcaeval
+      hash: md5
+      md5: c8db3ea305a613ee138619b26c64fe7f.dir
+      size: 113719333
+      nfiles: 540
+    - path: incident_ml.py
+      hash: md5
+      md5: 0fcfa8fb3ee6804d05187be6a6d142f9
+      size: 12537
+    params:
+      params.yaml:
+        data:
+          train_suites:
+          - RE2-SS
+          - RE2-TT
+          train_ob_repetitions:
+          - 3
+          test_ob_repetitions:
+          - 1
+          - 2
+        features:
+          window_seconds: 300
+          healthy_examples: true
+    outs:
+    - path: data/features/summary.json
+      hash: md5
+      md5: 818f1ed6b7df75774de2c2e611332da5
+      size: 309
+    - path: data/features/test.parquet
+      hash: md5
+      md5: d19363d35f09ea43f3ecd16ced56a91b
+      size: 342597
+    - path: data/features/train.parquet
+      hash: md5
+      md5: 6009a27bb981492b4c8d7ba38ac3eb08
+      size: 3168899
+  entrainement:
+    cmd: python train.py
+    deps:
+    - path: data/features/train.parquet
+      hash: md5
+      md5: 6009a27bb981492b4c8d7ba38ac3eb08
+      size: 3168899
+    - path: incident_ml.py
+      hash: md5
+      md5: 0fcfa8fb3ee6804d05187be6a6d142f9
+      size: 12537
+    - path: train.py
+      hash: md5
+      md5: 89f8719c599b9cd618b887aad692b692
+      size: 7389
+    params:
+      params.yaml:
+        features:
+          window_seconds: 300
+          healthy_examples: true
+        guardrail:
+          min_confidence: 0.3
+        promotion.max_false_alarm_rate: 0.1
+        train:
+          seed: 42
+          cv_folds: 5
+          selection_metric: cv_exact_rate
+          max_cv_false_alarm_rate: 0.1
+          candidates:
+            logreg:
+              C: 0.5
+            random_forest:
+              n_estimators: 400
+              max_depth: 12
+              min_samples_leaf: 2
+            hist_gradient_boosting:
+              max_iter: 300
+              learning_rate: 0.05
+              max_leaf_nodes: 15
+              l2_regularization: 1.0
+    outs:
+    - path: metrics/train.json
+      hash: md5
+      md5: 5aa06c8b88284999d9cf0029f988f5e0
+      size: 2202
+    - path: models/diagnostic.joblib
+      hash: md5
+      md5: 7e34a7fc4eab4c5c8c73acc6b01a5f01
+      size: 1913902
+  evaluation_test:
+    cmd: python evaluate_model.py
+    deps:
+    - path: data/features/test.parquet
+      hash: md5
+      md5: d19363d35f09ea43f3ecd16ced56a91b
+      size: 342597
+    - path: data/training/rcaeval
+      hash: md5
+      md5: c8db3ea305a613ee138619b26c64fe7f.dir
+      size: 113719333
+      nfiles: 540
+    - path: evaluate_model.py
+      hash: md5
+      md5: b61b2ad8e23c0fb5f88210a1e8d92e38
+      size: 5731
+    - path: incident_engine.py
+      hash: md5
+      md5: 3fa044d36e7ab7fff4f17f1770b0a79d
+      size: 9840
+    - path: incident_ml.py
+      hash: md5
+      md5: 0fcfa8fb3ee6804d05187be6a6d142f9
+      size: 12537
+    - path: models/diagnostic.joblib
+      hash: md5
+      md5: 7e34a7fc4eab4c5c8c73acc6b01a5f01
+      size: 1913902
+    params:
+      params.yaml:
+        promotion:
+          max_false_alarm_rate: 0.1
+          min_exact_rate: 0.6
+          min_service_top3_rate: 0.85
+    outs:
+    - path: metrics/test.json
+      hash: md5
+      md5: 2e4de63153000ae4bb674ca64c3e5e9b
+      size: 685
+    - path: metrics/test_predictions.csv
+      hash: md5
+      md5: 51bf020a7235012ed625288aed7f2a60
+      size: 9973
+  evaluation_agent:
+    cmd: python evaluate_agent.py
+    deps:
+    - path: data/training/rcaeval
+      hash: md5
+      md5: c8db3ea305a613ee138619b26c64fe7f.dir
+      size: 113719333
+      nfiles: 540
+    - path: evaluate_agent.py
+      hash: md5
+      md5: 7365791c64a2aff1c14d513dfb082337
+      size: 5026
+    - path: incident_ml.py
+      hash: md5
+      md5: 0fcfa8fb3ee6804d05187be6a6d142f9
+      size: 12537
+    - path: models/diagnostic.joblib
+      hash: md5
+      md5: 7e34a7fc4eab4c5c8c73acc6b01a5f01
+      size: 1913902
+    - path: remediation.py
+      hash: md5
+      md5: 8e1f27ae74d3ffae8deb03285787a720
+      size: 9284
+    outs:
+    - path: metrics/remediation.json
+      hash: md5
+      md5: da8d970f0123f2cc314eea31b01c15fc
+      size: 304

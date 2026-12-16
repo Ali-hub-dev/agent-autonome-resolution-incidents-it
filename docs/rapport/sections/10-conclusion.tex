@@ -1,0 +1,24 @@
+\section{Conclusion et perspectives}\label{sec:conclusion}
+\redacteur{\acompleter[nom]}
+
+\consigne{Une demi-page à une page. Bilan honnête par rapport à l'objectif, principales limites, deux ou trois pistes d'amélioration concrètes et classées par priorité. Pas de nouveau résultat ici.}
+
+\subsection{Bilan}
+L'objectif est atteint : l'agent détecte une lenteur, identifie le service et le type de panne à l'aide d'un modèle entraîné sur de vraies pannes, agit seulement avec autorisation, et vérifie le résultat. Sur 60 incidents jamais vus, il double la précision de notre première version à base de règles (88,3\,\% contre 45,0\,\%), sans fausse alerte, et ne déclare jamais résolu un incident qu'il n'a pas réglé. Le projet applique la démarche du cours de bout en bout : données versionnées, expériences suivies, seuils de promotion, API, conteneur, tests et intégration continue. La leçon principale est méthodologique : mesurer la vérification, et pas seulement le diagnostic, a fait apparaître trois défauts que la précision seule masquait.
+
+\subsection{Limites}
+\begin{itemize}[noitemsep]
+  \item L'effet des actions est simulé : sur RCAEval par rejeu d'enregistrements, dans le laboratoire par un serveur dont nous contrôlons la panne. Aucune action n'a été testée sur un vrai déploiement.
+  \item Le test porte sur Online Boutique, dont une répétition a servi à l'apprentissage : la généralisation à un système totalement inconnu n'est pas mesurée.
+  \item L'heure d'injection sert d'heure d'alerte ; une détection réelle arriverait plus tard, avec des fenêtres moins nettes.
+  \item Les pannes disque restent mal distinguées de la mémoire (6/10), et les journaux et traces ne sont pas exploités.
+  \item Avec 10 incidents par type au test, les taux par type ont une forte incertitude (environ $\pm$ 30 points).
+\end{itemize}
+
+\subsection{Perspectives}
+Par ordre de priorité :
+\begin{enumerate}[noitemsep]
+  \item déployer Online Boutique, injecter de vraies pannes (\texttt{stress-ng}, \texttt{tc}) et mesurer l'effet réel des actions ;
+  \item évaluer sur un système inconnu, par exemple en apprenant sur Sock Shop et Online Boutique et en testant sur Train Ticket ;
+  \item ajouter des variables issues des journaux (volume, messages d'erreur) pour séparer disque et mémoire et mieux localiser la perte de paquets.
+\end{enumerate}

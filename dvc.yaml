@@ -1,0 +1,108 @@
+stages:
+  donnees:
+    cmd: python prepare_rcaeval.py
+    deps:
+      - prepare_rcaeval.py
+      - data/rcaeval_manifest.json
+    outs:
+      - data/evaluation/rcaeval:
+          persist: true
+  reference:
+    cmd: python evaluate_rcaeval.py --metrics-only --min-exact 13 --output metrics/reference.json --track-mlflow
+    deps:
+      - data/evaluation/rcaeval
+      - data/sample/rcaeval/cases.parquet
+      - evaluate_rcaeval.py
+      - incident_engine.py
+    metrics:
+      - metrics/reference.json:
+          cache: false
+  mise_au_point:
+    cmd: python evaluate_rcaeval.py --min-exact 14 --output metrics/mise-au-point.json --track-mlflow
+    deps:
+      - data/evaluation/rcaeval
+      - data/sample/rcaeval/cases.parquet
+      - evaluate_rcaeval.py
+      - incident_engine.py
+    metrics:
+      - metrics/mise-au-point.json:
+          cache: false
+  confirmation:
+    cmd: python evaluate_rcaeval.py --repetition 2 --min-exact 15 --output metrics/confirmation.json --track-mlflow
+    deps:
+      - data/evaluation/rcaeval
+      - data/sample/rcaeval/cases.parquet
+      - evaluate_rcaeval.py
+      - incident_engine.py
+    metrics:
+      - metrics/confirmation.json:
+          cache: false
+  telechargement_entrainement:
+    cmd: python prepare_training.py
+    deps:
+      - prepare_training.py
+      - data/sample/rcaeval/cases.parquet
+    outs:
+      - data/training/rcaeval:
+          persist: true
+      - data/training_manifest.json:
+          cache: false
+  features:
+    cmd: python build_features.py
+    deps:
+      - build_features.py
+      - incident_ml.py
+      - data/training/rcaeval
+    params:
+      - data
+      - features
+    outs:
+      - data/features/train.parquet
+      - data/features/test.parquet
+      - data/features/summary.json:
+          cache: false
+  entrainement:
+    cmd: python train.py
+    deps:
+      - train.py
+      - incident_ml.py
+      - data/features/train.parquet
+    params:
+      - train
+      - guardrail
+      - features
+      - promotion.max_false_alarm_rate
+    outs:
+      - models/diagnostic.joblib:
+          cache: false
+    metrics:
+      - metrics/train.json:
+          cache: false
+  evaluation_test:
+    cmd: python evaluate_model.py
+    deps:
+      - evaluate_model.py
+      - incident_ml.py
+      - incident_engine.py
+      - models/diagnostic.joblib
+      - data/features/test.parquet
+      - data/training/rcaeval
+    params:
+      - promotion
+    metrics:
+      - metrics/test.json:
+          cache: false
+    outs:
+      - metrics/test_predictions.csv:
+          cache: false
+  evaluation_agent:
+    cmd: python evaluate_agent.py
+    deps:
+      - evaluate_agent.py
+      - remediation.py
+      - incident_ml.py
+      - models/diagnostic.joblib
+      - data/training/rcaeval
+    metrics:
+      - metrics/remediation.json:
+          cache: false

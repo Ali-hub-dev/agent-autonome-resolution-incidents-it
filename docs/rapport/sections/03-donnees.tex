@@ -1,0 +1,43 @@
+\section{Données}\label{sec:donnees}
+\redacteur{\acompleter[nom]}
+
+\consigne{Reprenez le livrable 2 et complétez-le avec ce que vous avez réellement fait : prétraitement, nettoyage, découpage. Citez la source et sa licence dans la bibliographie.}
+
+\subsection{Source, licence et description}
+
+Le jeu RCAEval \citep{rcaeval} est un banc d'essai public d'analyse de cause racine. Ses auteurs ont déployé trois applications de démonstration en microservices, y ont injecté volontairement des pannes, et ont enregistré la télémétrie de chaque service. Nous utilisons sa série RE2, dont les trois systèmes partagent le même schéma de métriques.
+
+\begin{table}[H]\centering
+\caption{Description du jeu de données}\label{tab:donnees}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Source & RCAEval, dépôt Hugging Face \texttt{phamquiluan/RCAEval}, révision épinglée \texttt{8b6c06a} \citep{rcaeval-hf} \\
+Licence & MIT (fiche du jeu de données) \\
+Volume & 735 incidents indexés ; nous utilisons les 270 incidents RE2 : Online Boutique \citep{onlineboutique} (RE2-OB, 90), Sock Shop (RE2-SS, 90), Train Ticket (RE2-TT, 90). Téléchargement : 540 fichiers, 113,7\,Mo \\
+Format & Par incident : \texttt{metrics.parquet} (1\,441 secondes, une colonne par service et par famille de métrique : CPU, mémoire, sockets, activité disque, charge, latences p50 et p90, erreurs) et \texttt{inject\_time.txt} (heure d'injection). Index \texttt{cases.parquet} : service racine et type de panne de référence \\
+Étiquettes & Six types de panne : \texttt{cpu}, \texttt{mem}, \texttt{disk}, \texttt{delay}, \texttt{loss}, \texttt{socket} ; 15 incidents par type et par système \\
+Données personnelles & Aucune : métriques techniques d'applications de démonstration \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Prétraitement}
+\textbf{Téléchargement reproductible.} \texttt{prepare\_training.py} télécharge uniquement les métriques et l'heure d'injection (les traces dépassent 10\,Mo par incident et ne sont pas utilisées), depuis une révision épinglée. Les empreintes SHA-256 des 540 fichiers sont enregistrées dans \texttt{data/training\_manifest.json} et revérifiées à chaque exécution. Les données restent hors Git ; DVC les reconstruit.
+
+\textbf{Découpage en candidats.} Chaque incident est transformé en une ligne par service observé (« candidat ») : 12 services pour Online Boutique, environ 15 pour Sock Shop et environ 68 pour Train Ticket. L'heure d'injection sert d'heure d'alerte. Pour chaque candidat et chacune des huit familles de métriques, on compare une fenêtre de référence (5 minutes avant l'alerte) à une fenêtre observée (5 minutes après) :
+\begin{itemize}[noitemsep]
+  \item décalage robuste de la médiane et du 90\textsuperscript{e} centile, exprimé en écarts absolus médians de la référence et borné à $\pm 50$ ;
+  \item logarithme du rapport des médianes et du rapport des écarts-types ;
+  \item rang du service parmi les services de l'incident et écart avec le meilleur concurrent.
+\end{itemize}
+On obtient 49 variables (8 familles $\times$ 6, plus le logarithme du nombre de services). Elles ne contiennent pas le nom du service : un modèle appris sur Sock Shop et Train Ticket s'applique ainsi à Online Boutique. Les valeurs non finies sont écartées et une fenêtre de moins de 5 points donne une valeur manquante ; un service sans une famille de métriques reçoit le rang le plus bas.
+
+\textbf{Étiquettes.} Le service racine reçoit le type de panne injecté ; tous les autres services reçoivent \texttt{none}. Pour que le modèle connaisse aussi les périodes normales, chaque incident fournit en plus un exemple sain : la fenêtre de référence comparée à une période normale antérieure (12 à 7 minutes avant l'alerte), où tous les services sont étiquetés \texttt{none}. La table d'apprentissage compte 15\,674 candidats issus de 420 exemples.
+
+\subsection{Jeu de test}
+Le découpage suit le système et la répétition, jamais les lignes, pour éviter toute fuite entre incidents :
+\begin{itemize}[noitemsep]
+  \item \textbf{apprentissage et validation croisée (210 incidents)} : RE2-SS et RE2-TT en entier, plus la troisième répétition de RE2-OB ;
+  \item \textbf{test tenu à l'écart (60 incidents)} : répétitions 1 et 2 de RE2-OB, soit 5 services $\times$ 6 types $\times$ 2. Il contient les 40 incidents (\texttt{cpu}, \texttt{mem}, \texttt{disk}, \texttt{delay}) sur lesquels les règles avaient été évaluées, ce qui permet une comparaison directe, et 60 fenêtres saines pour mesurer les fausses alertes.
+\end{itemize}
+Les réponses attendues proviennent de l'index officiel \texttt{cases.parquet}. \texttt{build\_features.py} vérifie qu'aucun incident de test n'apparaît dans l'apprentissage. Le test n'a servi ni à entraîner ni à choisir le modèle. Un extrait figure en annexe~\ref{sec:extrait-test} ; les prédictions des 60 cas sont dans \texttt{metrics/test\_predictions.csv}.

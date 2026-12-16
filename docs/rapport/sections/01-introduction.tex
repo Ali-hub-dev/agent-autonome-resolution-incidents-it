@@ -1,0 +1,25 @@
+\section{Introduction}
+\redacteur{\acompleter[nom]}
+
+\consigne{1 page environ. Reprenez et améliorez le livrable 1 du dossier de lancement (sections 1.1 à 1.3). Terminez par l'annonce du plan.}
+
+\subsection{Contexte et problème}
+Une boutique en ligne moderne n'est pas un seul programme mais une douzaine de services qui s'appellent les uns les autres : catalogue, panier, paiement, conversion de devises, envoi de courriels, etc. Lorsqu'un de ces services tombe en panne (processeur saturé, fuite mémoire, disque saturé, réseau lent ou qui perd des paquets, connexions épuisées), c'est souvent tout le site qui ralentit. La panne se propage : le service fautif et ceux qui l'appellent montrent tous des symptômes.
+
+Aujourd'hui, l'équipe d'exploitation traite ces incidents à la main. Elle doit remarquer la lenteur, souvent après les clients, parcourir les tableaux de bord de chaque service pour trouver l'origine, choisir une correction, puis vérifier qu'elle a vraiment fonctionné. Ce travail est lent, se fait sous pression et les erreurs de diagnostic sont fréquentes, car le symptôme le plus visible n'est pas toujours la cause.
+
+\subsection{Objectif}
+Construire un agent qui détecte une lenteur, identifie le service et le type de panne responsables grâce à un modèle entraîné sur de vraies pannes, applique la correction adaptée lorsqu'un humain l'y autorise, puis vérifie le rétablissement, en escaladant vers un humain dès qu'il a un doute.
+
+\subsection{Utilisateurs cibles et scénario d'usage}
+L'utilisateur est un opérateur ou un ingénieur d'exploitation. Le scénario principal est le suivant :
+\begin{enumerate}[noitemsep]
+  \item une sonde mesure chaque seconde le temps de réponse du service ; trois réponses de suite au-dessus de 250\,ms déclenchent une alerte ;
+  \item l'agent analyse les métriques de tous les services et propose une cause (service et type de panne) avec un score de confiance ;
+  \item il prépare un plan : l'action correspondant à ce type de panne, et les résolutions passées de même cause ;
+  \item si l'opérateur l'a autorisé, il exécute l'action, puis vérifie que le service est redevenu rapide et que plus aucun service n'est anormal ;
+  \item l'opérateur consulte le verdict, la chronologie et les indices dans le tableau de bord. En cas de doute, d'alerte de sécurité ou d'échec, l'incident lui est transmis.
+\end{enumerate}
+
+\subsection{Plan du rapport}
+La section~\ref{sec:cdc} compare le MVP prévu et livré. La section~\ref{sec:donnees} décrit le jeu RCAEval et son découpage, la section~\ref{sec:archi} l'architecture et le rôle des agents, la section~\ref{sec:impl} l'implémentation et l'API, et la section~\ref{sec:qualite} la qualité logicielle et le déploiement. La section~\ref{sec:eval} présente les résultats mesurés et l'analyse des erreurs, la section~\ref{sec:securite} les garde-fous et les risques, la section~\ref{sec:gestion} la gestion du projet. Nous concluons en section~\ref{sec:conclusion}.

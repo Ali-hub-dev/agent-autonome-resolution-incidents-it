@@ -1,0 +1,72 @@
+name: Tests et conteneur
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: python -m pip install -r requirements-mlops.txt
+      - run: python -m coverage run --source=incident_api,incident_lab,incident_engine,incident_monitor,incident_ml,diagnostic_api,remediation -m unittest discover -v
+      - run: python -m coverage report -m
+      - run: python -m dvc repro --force
+        env:
+          DVC_NO_ANALYTICS: '1'
+          LOKY_MAX_CPU_COUNT: '2'
+      - run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquet-et-mesures
+          path: |
+            dist/
+            metrics/
+            models/
+      - run: docker compose up --build --detach --wait --wait-timeout 60
+        env:
+          INCIDENT_DEMO_AFTER: '4'
+          AUTO_REMEDIATION: '1'
+      - name: Vérifier la détection et la résolution automatiques dans le conteneur
+        run: |
+          python - <<'PY'
+          import json
+          from time import monotonic, sleep
+          from urllib.request import urlopen
+
+          api = "http://127.0.0.1:8000/api/v1"
+          deadline = monotonic() + 15
+          while monotonic() < deadline:
+              with urlopen(f"{api}/monitoring", timeout=3) as response:
+                  status = json.load(response)
+              if status["status"] == "healthy" and status["last_incident_id"]:
+                  break
+              sleep(0.25)
+          else:
+              raise AssertionError("Le monitoring n’a pas confirmé le rétablissement")
+
+          with urlopen(f"{api}/incidents/{status['last_incident_id']}", timeout=3) as response:
+              incident = json.load(response)
+          assert incident["source"] == "monitoring"
+          assert incident["events"][0]["event"] == "alert"
+          assert incident["status"] == "resolved"
+
+          from urllib.request import Request
+          body = json.dumps({"case": "re2ob_checkoutservice_delay_1", "allow_remediation": True}).encode()
+          request = Request(f"{api}/diagnostic", data=body, headers={"Content-Type": "application/json"})
+          with urlopen(request, timeout=10) as response:
+              diagnosis = json.load(response)
+          assert diagnosis["correct"] is True, diagnosis
+          assert diagnosis["status"] == "resolved", diagnosis["events"][-1]
+          PY
+      - if: always()
+        run: |
+          docker compose logs
+          docker compose down

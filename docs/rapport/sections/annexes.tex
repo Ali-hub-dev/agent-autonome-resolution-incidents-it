@@ -1,0 +1,69 @@
+\section{Installation et reproduction}
+\consigne{Les commandes exactes pour cloner, configurer et lancer le projet sur une machine neuve. L'enseignant les exécutera.}
+
+Aucune clé ni fichier \texttt{.env} n'est nécessaire. Avec Docker :
+\begin{lstlisting}[language=bash]
+git clone https://github.com/ORGANISATION/DEPOT.git
+cd DEPOT
+docker compose up --build --wait
+# Tableau de bord : http://127.0.0.1:8000  -  API : http://127.0.0.1:8000/docs
+\end{lstlisting}
+
+Sans Docker, avec Python 3.11 :
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements.txt
+python -m uvicorn incident_api:app --host 127.0.0.1 --port 8000
+\end{lstlisting}
+
+Reproduire les données, l'entraînement et toutes les mesures (environ 3 minutes et 114\,Mo téléchargés depuis Hugging Face) :
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements-mlops.txt
+python -m dvc repro
+python -m dvc metrics show
+python -m mlflow ui --backend-store-uri ./var/mlruns --port 5000
+python docs/rapport/generer_figures.py
+\end{lstlisting}
+
+\section{Prompts}
+Sans objet : l'application n'utilise aucun modèle de langage. Le diagnostic est produit par un classifieur scikit-learn entraîné localement ; les messages du journal sont des textes fixes écrits dans le code.
+
+\section{Extrait du jeu de test}\label{sec:extrait-test}
+Dix incidents représentatifs du test (le score est la probabilité de panne attribuée par le modèle au service désigné ; sous 0,3, l'agent n'agit pas). Les 60 cas sont dans \texttt{metrics/test\_predictions.csv}.
+
+\begin{table}[H]\centering
+\caption{Extrait du jeu de test : réponse attendue, agent entraîné et règles}\label{tab:extrait}
+\scriptsize
+\begin{tabularx}{\linewidth}{Xllll}
+\toprule
+\textbf{Incident} & \textbf{Attendu} & \textbf{Agent (score)} & \textbf{Règles} & \textbf{Agent} \\
+\midrule
+\texttt{checkoutservice\_cpu\_1} & checkout / cpu & checkout / cpu (0,79) & checkout / cpu & juste \\
+\texttt{checkoutservice\_delay\_1} & checkout / delay & checkout / delay (0,42) & email / delay & juste \\
+\texttt{emailservice\_mem\_1} & email / mem & email / mem (1,00) & email / cpu & juste \\
+\texttt{recommendationservice\_loss\_1} & recommendation / loss & recommendation / loss (0,92) & recommendation / mem & juste \\
+\texttt{emailservice\_socket\_1} & email / socket & email / socket (0,97) & email / cpu & juste \\
+\texttt{currencyservice\_socket\_1} & currency / socket & currency / socket (0,19) & abstention & abstention \\
+\texttt{productcatalogservice\_disk\_1} & productcatalog / disk & productcatalog / mem (0,98) & productcatalog / mem & type faux \\
+\texttt{checkoutservice\_loss\_2} & checkout / loss & checkout / delay (0,54) & checkout / delay & type faux \\
+\texttt{currencyservice\_delay\_1} & currency / delay & frontend / delay (0,47) & frontend / delay & service faux \\
+\texttt{productcatalogservice\_loss\_1} & productcatalog / loss & recommendation / loss (0,88) & recommendation / mem & service faux \\
+\bottomrule
+\end{tabularx}
+\end{table}
+Les noms de services sont abrégés (suffixe \texttt{service} retiré) et le préfixe \texttt{re2ob\_} des identifiants est omis.
+
+\section{Déclaration d'utilisation d'outils d'IA générative}
+\consigne{Obligatoire. Indiquez quels outils d'IA (assistants de code, LLM conversationnels) ont servi, pour quelles parties du code ou du rapport, et comment les résultats ont été vérifiés. Écrivez « aucun » le cas échéant.}
+
+\begin{table}[H]\centering
+\caption{Outils d'IA générative utilisés}\label{tab:ia}
+\small
+\begin{tabularx}{\linewidth}{lXX}
+\toprule
+\textbf{Outil} & \textbf{Usage} & \textbf{Vérification effectuée} \\
+\midrule
+Claude Code (Anthropic) & Écriture et refonte du code (pipeline d'entraînement, agent entraîné, boucle d'action, laboratoire, tableau de bord, tests), de la documentation, de la présentation et d'une première version de ce rapport & Exécution des 47 tests ; reproduction du pipeline DVC et relecture des métriques ; essai des six scénarios et de l'interface dans le navigateur ; relecture du rapport par l'équipe \acompleter[à confirmer et compléter par l'équipe] \\
+\acompleter[autre outil, le cas échéant] & \acompleter & \acompleter \\
+\bottomrule
+\end{tabularx}
+\end{table}

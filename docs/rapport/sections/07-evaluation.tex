@@ -1,0 +1,93 @@
+\section{Évaluation}\label{sec:eval}
+\redacteur{\acompleter[nom]}
+
+\consigne{Section la plus importante pour le critère P3. Mesurez chaque critère de réussite défini en semaine 1 sur le jeu de test, comparez à la cible, puis analysez les erreurs avec des exemples concrets. Un résultat inférieur à la cible, bien analysé, vaut mieux qu'un bon chiffre non expliqué.}
+
+\subsection{Résultats}
+
+\begin{table}[H]\centering
+\caption{Critères de réussite : cibles et résultats (test tenu à l'écart, 60 incidents RE2-OB)}\label{tab:resultats}
+\small
+\begin{tabularx}{\linewidth}{Xlll}
+\toprule
+\textbf{Indicateur} & \textbf{Cible} & \textbf{Résultat} & \textbf{Atteint} \\
+\midrule
+Service et type de panne exacts & $\geq$ 60\,\% & \textbf{88,3\,\%} (53/60) & oui \\
+Vrai service parmi les 3 premières hypothèses & $\geq$ 85\,\% & 100\,\% (60/60) & oui \\
+Fausses alertes sur 60 fenêtres saines & $\leq$ 10\,\% & 0\,\% (0/60) & oui \\
+Diagnostics exacts sur les 40 incidents comparables, face aux règles & $\geq$ règles (27) & 35/40 & oui \\
+Incidents résolus et vérifiés, action autorisée & $\geq$ 75\,\% & 86,7\,\% (52/60) & oui \\
+Mauvaise action déclarée résolue & 0 & 0 & oui \\
+Vérification après la bonne action (rétablissement reconnu) & -- & 100\,\% (60/60) & -- \\
+Laboratoire : latence médiane avant / après correction & $>$ 250 / $\leq$ 250\,ms & $\approx$ 560 / $\approx$ 46\,ms & oui \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\insererfigure{resultats-par-panne.png}{0.8}{Diagnostics exacts par type de panne sur le test (10 incidents par type) : agent entraîné et règles écrites à la main. Les règles ne savent pas nommer les pannes \texttt{loss} et \texttt{socket}.}{fig:par-panne}
+
+\textbf{Progression entre L2 et L3.} Sur les mêmes 40 incidents \texttt{cpu}/\texttt{mem}/\texttt{disk}/\texttt{delay} : les règles sur métriques seules donnaient 27/40 (13 et 14 sur les deux répétitions), les règles corroborées par les journaux 29/40 (14 et 15), et l'agent entraîné, sur métriques seules, \textbf{35/40}. Sur l'ensemble des six types, on passe de 45,0\,\% à 88,3\,\% de diagnostics exacts.
+
+\textbf{Comparaison des modèles.} La figure~\ref{fig:modeles} montre la validation croisée sur les 210 incidents d'apprentissage. La régression logistique égale la forêt aléatoire en précision (86,7\,\%) mais signale une panne sur 37,6\,\% des fenêtres saines, ce qui la rend inutilisable pour vérifier un rétablissement. La règle de sélection retient donc le modèle le plus précis parmi ceux qui restent sous 10\,\% de fausses alertes : la forêt aléatoire (5,7\,\%).
+
+\insererfigure{comparaison-modeles.png}{0.75}{Validation croisée en 5 plis groupés par incident (210 incidents) : diagnostics exacts et fausses alertes des trois modèles candidats.}{fig:modeles}
+
+\textbf{Laboratoire en direct.} Les six scénarios donnent le comportement attendu, vérifié par les tests :
+
+\begin{table}[H]\centering
+\caption{Scénarios du laboratoire, agent entraîné et action autorisée}\label{tab:scenarios}
+\small
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+\textbf{Scénario} & \textbf{Comportement observé} \\
+\midrule
+Service sain & Trois réponses sous 250\,ms, aucune intervention \\
+Sauvegarde en cours & \texttt{currencyservice / cpu} diagnostiqué, processus arrêté, latence revenue à $\approx$ 46\,ms, métriques normales : résolu \\
+Panne mal reconnue & Score 0,19 $<$ 0,3 : aucune action, escalade \\
+Signal de sécurité & Cause trouvée mais action bloquée, escalade \\
+Panne qui persiste & Métriques redevenues normales mais serveur toujours lent (seconde cause cachée) : vérification échouée, second diagnostic, escalade \\
+Saturation disque & Lue comme \texttt{mem} : le redémarrage est sans effet, la vérification le voit, escalade \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Protocole}
+\begin{itemize}[noitemsep]
+  \item \textbf{Jeu de test} : 60 incidents RE2-OB (répétitions 1 et 2) et leurs 60 fenêtres saines, jamais utilisés pour l'apprentissage ni pour la sélection du modèle.
+  \item \textbf{Sélection} : validation croisée en 5 plis \texttt{GroupKFold} sur les 210 incidents d'apprentissage ; un incident et sa fenêtre saine restent dans le même pli.
+  \item \textbf{Modèle} : forêt aléatoire de 400 arbres, profondeur maximale 12, au moins 2 exemples par feuille, poids de classes équilibrés, graine 42 ; seuil de confiance 0,3 ; fenêtres de 300\,s.
+  \item \textbf{Diagnostic exact} : le service de score maximal et son type de panne le plus probable égalent la vérité de \texttt{cases.parquet}. Une abstention compte comme une erreur pour l'action, mais l'hypothèse est quand même évaluée.
+  \item \textbf{Boucle d'action} (\texttt{evaluate\_agent.py}) : pour chaque incident, l'agent décide seul avec l'autorisation, puis deux contrôles forcés appliquent la bonne action, puis une mauvaise action d'un autre type sur le bon service. La vérification observe 3 minutes de métriques, 30\,s après l'action.
+  \item \textbf{Règles} : \texttt{diagnose\_telemetry} rejouée sur les mêmes incidents, métriques seules.
+  \item \textbf{Environnement} : Windows 11, Python 3.11, scikit-learn 1.5.2 ; une exécution suffit car toutes les graines sont fixées. Pipeline complet reproductible par \texttt{python -m dvc repro}.
+\end{itemize}
+
+\subsection{Analyse des erreurs}
+
+\textbf{Erreurs de diagnostic (7 sur 60).}
+\begin{table}[H]\centering
+\caption{Classement des erreurs de diagnostic sur le test}\label{tab:erreurs}
+\small
+\begin{tabularx}{\linewidth}{lcX}
+\toprule
+\textbf{Type d'erreur} & \textbf{Nombre} & \textbf{Explication} \\
+\midrule
+Disque lu comme mémoire & 4 & Bon service. Sur Online Boutique, une saturation disque fait aussi monter la mémoire (cache de pages) ; les deux signatures se recouvrent. \\
+Perte de paquets lue comme latence & 1 & Bon service. La perte de paquets provoque des retransmissions, donc de la latence. \\
+Mauvais service (cause attribuée à un appelant) & 2 & La latence remonte la chaîne d'appels : \texttt{frontend} ou \texttt{recommendationservice} montrent un symptôme plus fort que le service fautif. Le vrai service reste dans le top 3. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\emph{Exemple 1 : \texttt{re2ob\_productcatalogservice\_disk\_1}.} Le modèle désigne le bon service avec un score de 0,98, mais le type \texttt{mem}. L'agent redémarre le conteneur, ce qui ne règle pas une saturation disque : la latence reste à 550\,ms et le modèle voit toujours une anomalie, l'agent escalade. L'erreur coûte une action inutile, pas une fausse réussite. Les règles commettaient la même confusion.
+
+\emph{Exemple 2 : \texttt{re2ob\_currencyservice\_delay\_1}.} La latence injectée sur \texttt{currencyservice} se répercute sur \texttt{frontend}, qui l'appelle. Le modèle accuse \texttt{frontend} (score 0,47), comme les règles. Le retrait de la règle de latence sur \texttt{frontend} est sans effet, la vérification échoue et l'incident est transmis.
+
+\emph{Exemple 3 : \texttt{re2ob\_currencyservice\_socket\_1}.} L'hypothèse principale est juste, mais avec un score de 0,19 : le signal d'épuisement des connexions est faible au début de l'incident. L'agent s'abstient et escalade. C'est le comportement voulu : sous 0,3, la précision n'est pas suffisante pour agir seul.
+
+\textbf{Trois défauts trouvés en mesurant, puis corrigés.}
+\begin{enumerate}[noitemsep]
+  \item \emph{Fausses alertes.} Entraîné sur des incidents seulement, le modèle n'avait jamais vu de période saine : il signalait une panne sur environ 40\,\% des fenêtres normales, ce qui rendait la vérification impossible. L'ajout d'un exemple sain par incident ramène les fausses alertes à 0/60 sur le test.
+  \item \emph{Sélection du modèle.} Le critère « meilleure précision » retenait la régression logistique, très nerveuse. Le critère a été complété par la limite de 10\,\% de fausses alertes.
+  \item \emph{Fausses résolutions.} Deux choses faisaient passer une mauvaise action pour une réussite : certains enregistrements RCAEval s'arrêtent avant la fin de l'injection (le signal retombe seul), et deux pannes au signal faible (scores initiaux 0,19 et 0,34) restaient juste sous le seuil. Le rejeu maintient désormais une panne non corrigée, et la vérification exige un score au moins divisé par deux : les fausses résolutions passent de 7/60 puis 2/60 à 0/60, sans perdre aucun vrai rétablissement (60/60).
+\end{enumerate}

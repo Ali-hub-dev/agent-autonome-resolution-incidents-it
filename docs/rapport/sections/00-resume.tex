@@ -1,0 +1,8 @@
+\section*{Résumé}
+\consigne{10 lignes au plus. Le problème, la solution construite, les technologies principales et le résultat chiffré le plus important. Le résumé doit pouvoir être lu seul. Rédigez-le en dernier.}
+
+Quand un site web en microservices ralentit, l'opérateur doit repérer la lenteur, trouver le service et le type de panne en cause, corriger, puis vérifier le rétablissement. Nous avons construit un agent qui automatise cette boucle sous contrôle humain. Son diagnostic repose sur une forêt aléatoire entraînée sur le jeu public RCAEval (Hugging Face), qui classe chaque service d'un incident à partir de ses métriques avant et après l'alerte. L'agent n'agit qu'avec une autorisation explicite, s'abstient sous un seuil de confiance et vérifie chaque action. Sur 60 incidents réels jamais vus à l'entraînement, il identifie le bon service et le bon type de panne dans \textbf{88,3\,\%} des cas, contre 45,0\,\% pour notre première version à base de règles, sans aucune fausse alerte sur 60 périodes saines ; 52 incidents sur 60 sont résolus et vérifiés, et aucune mauvaise action n'est déclarée réussie. Le projet est livré avec un pipeline DVC, un suivi MLflow, une API FastAPI, un tableau de bord, Docker et 47 tests (91\,\% de couverture).
+
+\medskip
+\noindent\textbf{Mots-clés :} analyse de cause racine, microservices, forêt aléatoire, agent à garde-fous, MLOps, RCAEval
+\newpage

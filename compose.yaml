@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    environment:
+      INCIDENT_DEMO_AFTER: "${INCIDENT_DEMO_AFTER:-0}"
+      LAB_PUBLIC_PORT: "${LAB_PORT:-8100}"
+      AUTO_REMEDIATION: "${AUTO_REMEDIATION:-0}"
+    ports:
+      - "127.0.0.1:${INCIDENT_PORT:-8000}:8000"
+      - "127.0.0.1:${LAB_PORT:-8100}:8100"
+    volumes:
+      - incidents:/state
+
+volumes:
+  incidents:

@@ -1,0 +1,44 @@
+\section{Gestion de projet}\label{sec:gestion}
+\redacteur{\acompleter[nom]}
+
+\consigne{Critère P7 et preuve pour le coefficient individuel. Le tableau des contributions doit être cohérent avec les rapports hebdomadaires et l'historique Git. Chaque membre relit et valide sa propre ligne.}
+
+\subsection{Planning prévu et réel}
+
+\begin{table}[H]\centering
+\caption{Jalons prévus et atteints}\label{tab:planning}
+\small
+\begin{tabularx}{\linewidth}{lXXl}
+\toprule
+\textbf{Semaine} & \textbf{Jalon prévu} & \textbf{Réalisé} & \textbf{Écart} \\
+\midrule
+1 & Dossier de lancement, prototype en script & Cadrage, échantillon RCAEval, laboratoire en ligne de commande (scénarios sain, lent, inconnu) & aucun \\
+2 & Agent exposé par l'API, premiers tests & API FastAPI, tableau de bord, historique SQLite ; règles évaluées : 13/20 puis 14/20 avec les journaux & aucun \\
+3 & MVP complet, Docker et CI & Sonde continue, Compose, CI ; confirmation 15/20 ; DVC et MLflow & aucun \\
+4 & Évaluation, gel du code, soutenance & Agent entraîné sur RCAEval (88,3\,\%), boucle d'action et vérification mesurées, laboratoire relié au modèle & ajout du modèle, voir section~\ref{sec:cdc} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Contributions}
+
+\begin{table}[H]\centering
+\caption{Contribution de chaque membre}\label{tab:contributions}
+\begin{tabularx}{\linewidth}{lXXl}
+\toprule
+\textbf{Membre} & \textbf{Fonctionnalités et parties réalisées} & \textbf{Sections du rapport} & \textbf{Part (\%)} \\
+\midrule
+\acompleter & \acompleter & \acompleter & \acompleter \\
+\acompleter & \acompleter & \acompleter & \acompleter \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Difficultés rencontrées}
+\begin{itemize}[noitemsep]
+  \item \textbf{Un plafond des règles.} Les règles statistiques ne progressaient plus au-delà de 15/20 et ignoraient deux types de panne. Nous sommes passés à un modèle appris, en gardant les règles comme référence.
+  \item \textbf{Peu d'incidents par système.} 90 incidents par système, c'est peu pour apprendre. Des variables relatives et indépendantes du nom des services ont permis d'apprendre sur deux autres systèmes et d'appliquer le modèle au troisième.
+  \item \textbf{Mesurer la vérification, pas seulement le diagnostic.} Les contrôles forcés « bonne action » et « mauvaise action » ont révélé trois défauts (fausses alertes, sélection du modèle, fausses résolutions), corrigés et chiffrés en section~\ref{sec:eval}.
+  \item \textbf{Relier le laboratoire au modèle.} Le laboratoire initial n'avait qu'une mesure, alors que le modèle en attend une centaine. Rejouer des métriques réelles autour d'un serveur HTTP réel a permis d'utiliser un seul modèle partout.
+  \item \acompleter[difficultés d'organisation de l'équipe, le cas échéant]
+\end{itemize}

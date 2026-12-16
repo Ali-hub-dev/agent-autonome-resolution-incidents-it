@@ -1,0 +1,56 @@
+{
+  "selected": "random_forest",
+  "comparison": {
+    "logreg": {
+      "cv_cases": 210,
+      "cv_exact_rate": 0.8666666666666667,
+      "cv_service_rate": 0.9428571428571428,
+      "cv_service_top3_rate": 0.9809523809523809,
+      "cv_fault_rate": 0.9142857142857143,
+      "cv_abstention_rate": 0.01904761904761905,
+      "cv_precision_when_confident": 0.883495145631068,
+      "cv_healthy_windows": 210,
+      "cv_false_alarm_rate": 0.3761904761904762,
+      "cv_exact_rate_cpu": 0.9428571428571428,
+      "cv_exact_rate_mem": 0.9428571428571428,
+      "cv_exact_rate_disk": 0.8857142857142857,
+      "cv_exact_rate_delay": 0.8,
+      "cv_exact_rate_loss": 0.7142857142857143,
+      "cv_exact_rate_socket": 0.9142857142857143
+    },
+    "random_forest": {
+      "cv_cases": 210,
+      "cv_exact_rate": 0.8666666666666667,
+      "cv_service_rate": 0.9476190476190476,
+      "cv_service_top3_rate": 0.9904761904761905,
+      "cv_fault_rate": 0.9047619047619048,
+      "cv_abstention_rate": 0.047619047619047616,
+      "cv_precision_when_confident": 0.88,
+      "cv_healthy_windows": 210,
+      "cv_false_alarm_rate": 0.05714285714285714,
+      "cv_exact_rate_cpu": 0.9714285714285714,
+      "cv_exact_rate_mem": 0.9428571428571428,
+      "cv_exact_rate_disk": 0.8,
+      "cv_exact_rate_delay": 0.9142857142857143,
+      "cv_exact_rate_loss": 0.6285714285714286,
+      "cv_exact_rate_socket": 0.9428571428571428
+    },
+    "hist_gradient_boosting": {
+      "cv_cases": 210,
+      "cv_exact_rate": 0.8285714285714286,
+      "cv_service_rate": 0.9238095238095239,
+      "cv_service_top3_rate": 0.9809523809523809,
+      "cv_fault_rate": 0.8857142857142857,
+      "cv_abstention_rate": 0.023809523809523808,
+      "cv_precision_when_confident": 0.8439024390243902,
+      "cv_healthy_windows": 210,
+      "cv_false_alarm_rate": 0.0761904761904762,
+      "cv_exact_rate_cpu": 0.9714285714285714,
+      "cv_exact_rate_mem": 0.9428571428571428,
+      "cv_exact_rate_disk": 0.7714285714285715,
+      "cv_exact_rate_delay": 0.8285714285714286,
+      "cv_exact_rate_loss": 0.5142857142857142,
+      "cv_exact_rate_socket": 0.9428571428571428
+    }
+  }
+}

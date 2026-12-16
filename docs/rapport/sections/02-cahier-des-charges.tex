@@ -1,0 +1,33 @@
+\section{Cahier des charges}\label{sec:cdc}
+\redacteur{\acompleter[nom]}
+
+\consigne{Présentez le MVP tel que validé en semaine 1, puis ce qui a réellement été livré. Tout écart doit être expliqué : un écart justifié n'est pas pénalisé, un écart caché l'est (critère P1 de la grille).}
+
+\subsection{Fonctionnalités du MVP}
+
+\begin{table}[H]\centering
+\caption{Fonctionnalités prévues et état à la livraison}\label{tab:mvp}
+\begin{tabularx}{\linewidth}{lXll}
+\toprule
+\textbf{N°} & \textbf{Fonctionnalité} & \textbf{Prévue en S1} & \textbf{État final} \\
+\midrule
+F1 & Détecter une lenteur et diagnostiquer l'incident (trois réponses au-dessus de 250\,ms déclenchent l'analyse) & oui & livrée et testée \\
+F2 & Corriger avec autorisation et vérifier le rétablissement ; escalader en cas de signal de sécurité ou d'échec & oui & livrée et testée \\
+F3 & Consulter le verdict, la chronologie, les indices et l'historique persistant dans un tableau de bord & oui & livrée et testée \\
+F4 & Diagnostic par un modèle entraîné sur RCAEval (service et type de panne parmi six) & non (ajout) & livrée et testée \\
+F5 & Évaluation automatisée : diagnostic et boucle d'action sur 60 incidents tenus à l'écart & partiellement & livrée et testée \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Exigence liée à la taille de l'équipe}
+\acompleter[à adapter : « sans objet » pour un binôme]. Pour un trinôme, le composant supplémentaire est l'évaluation automatisée (F5) : \texttt{evaluate\_model.py} et \texttt{evaluate\_agent.py} mesurent à chaque exécution du pipeline le diagnostic et la boucle d'action, et bloquent la livraison d'un modèle qui n'atteint pas les seuils. La surveillance continue (sonde de latence) constitue un second composant de monitoring.
+
+\subsection{Hors périmètre et écarts avec la semaine 1}
+\textbf{Hors périmètre.} L'agent n'agit sur aucun système de production ni sur aucune cible externe : l'API refuse les adresses arbitraires et les actions portent uniquement sur la mini-boutique du laboratoire. Les traces distribuées et les journaux applicatifs de RCAEval ne sont pas utilisés par le modèle. Il n'y a ni gestion d'utilisateurs ni authentification.
+
+\textbf{Écart 1 : du diagnostic par règles au diagnostic appris.} Le cadrage de semaine 1 prévoyait un diagnostic par règles écrites à la main (écart statistique robuste sur les métriques, puis corroboration par le volume de journaux). Mesurées sur RCAEval, ces règles plafonnaient à 13 à 15 diagnostics exacts sur 20 et ne savaient pas nommer deux des six types de panne (perte de paquets, épuisement des connexions). Nous avons donc ajouté un modèle entraîné (F4). Les règles sont conservées dans le dépôt comme référence de comparaison (\texttt{evaluate\_rcaeval.py}).
+
+\textbf{Écart 2 : un laboratoire multi-services.} En semaine 1, le laboratoire ne comportait qu'un service et une seule mesure (le temps de réponse) ; l'agent système lisait directement l'état de la sauvegarde. Pour que le laboratoire utilise le même modèle que l'évaluation, il est devenu une mini-boutique : le serveur HTTP et sa latence restent réels, et les métriques de ses 12 services sont rejouées depuis des incidents RCAEval réels (section~\ref{sec:archi}). La correction n'est plus « mettre la sauvegarde en pause » codée en dur, mais l'action du catalogue associée au type de panne diagnostiqué.
+
+\textbf{Écart 3 : scénarios.} Le scénario « cause inconnue » devient « panne mal reconnue » (le modèle n'est pas assez sûr de lui) et un scénario « saturation disque » montre une erreur de diagnostic rattrapée par la vérification.

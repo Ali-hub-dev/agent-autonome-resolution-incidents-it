@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-boutique · déclencher une panne</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #5f6878; --border: #e0e3e9;
+    --warn: #b25d00; --warn-soft: #fff1df; --good: #1f8a52;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --bg: #12151b; --card: #1b1f27; --text: #e8ebf0; --muted: #a1a9b7; --border: #2f3542;
+      --warn: #ffb35c; --warn-soft: #3a2a14; --good: #5fd497; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .shell { width: min(640px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  p { margin: 0; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .faults { border: 0; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  .fault { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+  .fault:has(input:checked) { border-color: var(--warn); background: var(--warn-soft); }
+  .fault input { margin-top: 5px; accent-color: var(--warn); }
+  .fault small { display: block; color: var(--muted); }
+  .faults:disabled .fault { opacity: .55; cursor: not-allowed; }
+  button { font: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 12px 16px; font-weight: 650;
+    width: 100%; margin-top: 16px; background: var(--warn); color: #fff; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .next { margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+  .next a { color: inherit; }
+  .live { margin-bottom: 16px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: center; }
+  .speed { font-size: 2.4rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; color: var(--good); }
+  .live[data-state="slow"] .speed { color: var(--warn); }
+  .verdict { font-weight: 600; margin-top: 2px; }
+  svg { width: 100%; height: 90px; display: block; }
+  @media (max-width: 520px) { .live { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main class="shell">
+  <section class="card live" id="live" data-state="good">
+    <div>
+      <p class="muted">Temps de réponse de la boutique</p>
+      <p class="speed" id="speed">…</p>
+      <p class="verdict" id="verdict">Mesure en cours…</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label="Temps de réponse sur la dernière minute">
+        <line x1="0" x2="600" y1="0" y2="0" id="limit" stroke="currentColor" stroke-dasharray="6 6" opacity=".45"/>
+        <polyline id="line" fill="none" stroke="currentColor" stroke-width="3" points=""/>
+      </svg>
+      <p class="muted">Dernière minute · pointillés : limite de 250 ms</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h1>Casse la boutique</h1>
+    <p class="muted">Choisis une panne. Elle touche un des 12 services ; l’agent ne sait pas lequel.</p>
+    <fieldset id="fault-choice" class="faults">
+      <label class="fault"><input type="radio" name="fault" value="cpu" checked>
+        <span><strong>Processeur saturé</strong><small>Une sauvegarde compressée monopolise le processeur d’un service.</small></span></label>
+      <label class="fault"><input type="radio" name="fault" value="delay">
+        <span><strong>Réseau lent</strong><small>Une règle réseau ajoute de la latence à un service.</small></span></label>
+      <label class="fault"><input type="radio" name="fault" value="socket">
+        <span><strong>Connexions épuisées</strong><small>Un service n’arrive plus à ouvrir de nouvelles connexions.</small></span></label>
+      <label class="fault"><input type="radio" name="fault" value="loss">
+        <span><strong>Paquets perdus</strong><small>Le réseau d’un service perd une partie de ses paquets.</small></span></label>
+      <label class="fault"><input type="radio" name="fault" value="disk">
+        <span><strong>Disque saturé (piège)</strong><small>Le modèle la confond avec la mémoire : l’agent devra passer la main.</small></span></label>
+    </fieldset>
+    <button id="break" type="button">Déclencher la panne</button>
+    <p class="next" id="next" hidden>Panne en cours. Retourne sur le <a href="http://127.0.0.1:8000/">tableau de bord</a> pour voir l’agent la détecter et autoriser la réparation.</p>
+  </section>
+</main>
+<script>
+const $ = selector => document.querySelector(selector);
+let faultActive = false;
+let busy = false;
+
+function updateButtons() {
+  $("#fault-choice").disabled = faultActive || busy;
+  $("#break").disabled = faultActive || busy;
+  $("#next").hidden = !faultActive;
+}
+
+async function refreshStatus() {
+  try {
+    const status = await fetch("/status.json", { cache: "no-store" }).then(response => response.json());
+    faultActive = status.fault_active;
+    updateButtons();
+  } catch { /* boutique arrêtée : le bouton reste tel quel */ }
+}
+
+$("#break").addEventListener("click", async () => {
+  const kind = document.querySelector("input[name=fault]:checked").value;
+  busy = true; updateButtons();
+  await fetch(`/panne?type=${encodeURIComponent(kind)}`, { method: "POST" }).catch(() => {});
+  busy = false;
+  await refreshStatus();
+});
+
+// Temps de réponse réel de la boutique, mesuré par le navigateur chaque seconde.
+const THRESHOLD = 250;
+const history = [];
+
+function draw() {
+  const max = Math.max(THRESHOLD * 2.6, ...history);
+  const y = ms => 88 - 82 * Math.min(ms, max) / max;
+  $("#limit").setAttribute("y1", y(THRESHOLD));
+  $("#limit").setAttribute("y2", y(THRESHOLD));
+  const step = 600 / 59;
+  $("#line").setAttribute("points", history.map((ms, i) => `${(i + 60 - history.length) * step},${y(ms)}`).join(" "));
+}
+
+async function measure() {
+  const start = performance.now();
+  try {
+    await fetch("/service", { cache: "no-store" }).then(response => response.text());
+    const ms = Math.round(performance.now() - start);
+    history.push(ms);
+    if (history.length > 60) history.shift();
+    const slow = ms > THRESHOLD;
+    $("#speed").textContent = `${ms} ms`;
+    $("#verdict").textContent = slow ? "La boutique est lente" : "La boutique répond normalement";
+    $("#live").dataset.state = slow ? "slow" : "good";
+    draw();
+  } catch {
+    $("#speed").textContent = "—";
+    $("#verdict").textContent = "Boutique injoignable : l’API est-elle lancée ?";
+  }
+}
+
+measure(); refreshStatus();
+setInterval(measure, 1000);
+setInterval(refreshStatus, 2000);
+</script>
+</body>
+</html>

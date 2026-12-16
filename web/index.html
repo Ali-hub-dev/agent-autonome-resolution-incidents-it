@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent de résolution d’incidents IT</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <span class="brand"><span class="brand-dot" aria-hidden="true"></span>Agent de résolution d’incidents IT</span>
+      <a class="api-link" href="/docs">Documentation API ↗</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <h1>Tableau de bord</h1>
+      <p>Un agent qui <strong>détecte</strong> une panne, en <strong>trouve la cause</strong>, la <strong>corrige</strong> si tu l’autorises, puis <strong>vérifie</strong> que tout est rentré dans l’ordre. S’il a un doute, il passe la main à un humain.</p>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Démonstrations">
+      <button class="tab" role="tab" id="tab-lab" aria-controls="panel-lab" aria-selected="true">
+        <span class="tab-number">1</span>
+        <span><strong>Laboratoire en direct</strong><small>Une mini-boutique en panne, réparée par l’agent entraîné</small></span>
+      </button>
+      <button class="tab" role="tab" id="tab-ml" aria-controls="panel-ml" aria-selected="false">
+        <span class="tab-number">2</span>
+        <span><strong>Agent entraîné</strong><small>Pannes réelles enregistrées (dataset RCAEval)</small></span>
+      </button>
+    </nav>
+
+    <!-- Onglet 1 : laboratoire -->
+    <section id="panel-lab" class="tab-panel" role="tabpanel" aria-labelledby="tab-lab">
+      <div class="grid">
+        <div class="stack">
+          <div class="card live">
+            <span id="live-dot" class="live-dot" aria-hidden="true"></span>
+            <div>
+              <p id="monitoring-status" class="live-title">Connexion à la surveillance…</p>
+              <p><a id="lab-link" class="lab-link" href="http://127.0.0.1:8100/" target="_blank" rel="noopener" hidden>Ouvrir la mini-boutique pour déclencher une panne ↗</a></p>
+              <p class="hint">Une sonde mesure chaque seconde le temps de réponse réel de la mini-boutique. Trois réponses au-dessus de 250 ms d’affilée déclenchent l’agent, qui analyse alors les métriques de ses 12 services avec le modèle entraîné.</p>
+            </div>
+          </div>
+
+          <div id="repair-panel" class="card repair" hidden>
+            <h2>Panne en cours sur la mini-boutique</h2>
+            <p id="repair-text" class="hint">La sonde vérifie la lenteur…</p>
+            <button id="repair" class="primary" type="button" disabled>Autoriser l’agent à réparer</button>
+            <p id="repair-notice" class="notice" role="status" hidden></p>
+          </div>
+
+          <form id="simulation" class="card">
+            <h2>Choisis une situation</h2>
+            <fieldset class="choices" id="scenario">
+              <legend class="visually-hidden">Scénario</legend>
+              <label class="choice"><input type="radio" name="scenario" value="slow" checked>
+                <span><strong>Sauvegarde en cours</strong><small>Une sauvegarde sature le CPU d’un service. L’agent doit la trouver et l’arrêter.</small></span></label>
+              <label class="choice"><input type="radio" name="scenario" value="healthy">
+                <span><strong>Service sain</strong><small>Tout va bien : l’agent ne doit rien faire.</small></span></label>
+              <label class="choice"><input type="radio" name="scenario" value="unknown">
+                <span><strong>Panne mal reconnue</strong><small>Le modèle n’est pas sûr de lui : l’agent doit prévenir un humain.</small></span></label>
+              <label class="choice"><input type="radio" name="scenario" value="security">
+                <span><strong>Signal de sécurité</strong><small>Une alerte de sécurité est présente : l’agent doit refuser d’agir.</small></span></label>
+              <label class="choice"><input type="radio" name="scenario" value="persistent">
+                <span><strong>Panne qui persiste</strong><small>Une seconde cause cachée : la correction ne suffit pas, l’agent doit s’en rendre compte.</small></span></label>
+              <label class="choice"><input type="radio" name="scenario" value="disk">
+                <span><strong>Saturation disque (piège)</strong><small>Le modèle se trompe de type de panne : la vérification doit le rattraper.</small></span></label>
+            </fieldset>
+            <label class="approval"><input id="allow-remediation" type="checkbox"> J’autorise l’agent à agir sur la mini-boutique</label>
+            <button id="launch" class="primary" type="submit">Lancer</button>
+            <p id="notice" class="notice" role="status" hidden></p>
+          </form>
+        </div>
+
+        <div class="stack">
+          <article class="card result" aria-live="polite">
+            <p id="current-empty" class="empty">Choisis une situation puis clique sur <strong>Lancer</strong>. Le résultat s’affiche ici.</p>
+            <div id="current" hidden>
+              <div id="fault-box" class="fault-box" hidden>
+                <span class="fault-label">Type de panne détecté par l’agent</span>
+                <strong id="fault-type"></strong>
+                <span id="fault-detail" class="fault-detail"></span>
+              </div>
+              <div id="verdict" class="verdict"></div>
+              <p id="truth" class="truth" hidden></p>
+              <ol id="steps" class="steps"></ol>
+              <div id="lab-diagnosis" hidden>
+                <h3>Services les plus suspects <span class="muted">selon le modèle entraîné</span></h3>
+                <div id="lab-hypotheses" class="bars"></div>
+              </div>
+              <h3>Temps de réponse du serveur <span id="threshold" class="muted"></span></h3>
+              <div id="latency" class="bars"></div>
+              <details class="technical">
+                <summary>Détails techniques (journal complet)</summary>
+                <ol id="timeline" class="timeline"></ol>
+              </details>
+            </div>
+          </article>
+
+          <div class="card">
+            <div class="card-heading">
+              <h2>Historique</h2>
+              <button id="refresh" class="link-button" type="button">Actualiser</button>
+            </div>
+            <p id="history-empty" class="empty">Chargement…</p>
+            <ul id="history-list" class="history"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Onglet 2 : agent entraîné -->
+    <section id="panel-ml" class="tab-panel" role="tabpanel" aria-labelledby="tab-ml" hidden>
+      <div class="stats" id="model-stats">
+        <div class="stat"><span id="stat-accuracy" class="stat-value">—</span><span class="stat-label">diagnostics exacts sur des pannes jamais vues</span></div>
+        <div class="stat"><span id="stat-rules" class="stat-value">—</span><span class="stat-label">avec les anciennes règles écrites à la main</span></div>
+        <div class="stat"><span id="stat-train" class="stat-value">—</span><span class="stat-label">pannes réelles utilisées pour l’entraînement</span></div>
+      </div>
+      <p id="model-card" class="hint model-line">Chargement du modèle…</p>
+
+      <div class="grid">
+        <form id="diagnostic-form" class="card">
+          <h2>Choisis une panne réelle</h2>
+          <p class="hint">Chaque panne a été enregistrée sur une boutique en ligne de démonstration. Le type de panne injectée est indiqué ; l’agent, lui, ne voit que les mesures et doit retrouver seul le service en cause et le type de panne.</p>
+          <label for="diagnostic-case" class="field-label">Panne</label>
+          <select id="diagnostic-case" name="case"></select>
+          <label class="approval"><input id="allow-action" type="checkbox"> J’autorise l’agent à agir (l’effet est rejoué sur l’enregistrement)</label>
+          <button id="diagnose" class="primary" type="submit">Lancer l’agent</button>
+          <p id="diagnostic-notice" class="notice" role="status" hidden></p>
+        </form>
+
+        <article class="card result" aria-live="polite">
+          <p id="diagnostic-empty" class="empty">Choisis une panne puis clique sur <strong>Lancer l’agent</strong>.</p>
+          <div id="diagnostic-result" hidden>
+            <div id="diagnostic-verdict" class="verdict"></div>
+            <div class="compare">
+              <div class="compare-box"><span class="muted">Ce que l’agent a trouvé</span><strong id="agent-answer"></strong></div>
+              <div class="compare-box"><span class="muted">La vraie cause</span><strong id="true-answer"></strong></div>
+            </div>
+            <ol id="diagnostic-steps" class="steps"></ol>
+            <h3>Services les plus suspects <span class="muted">probabilité de panne selon le modèle</span></h3>
+            <div id="hypotheses" class="bars"></div>
+            <details class="technical">
+              <summary>Détails techniques (journal complet)</summary>
+              <ol id="diagnostic-timeline" class="timeline"></ol>
+            </details>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

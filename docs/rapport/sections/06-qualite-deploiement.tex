@@ -1,0 +1,51 @@
+\section{Qualité logicielle et déploiement}\label{sec:qualite}
+\redacteur{\acompleter[nom]}
+
+\consigne{Correspond aux critères P4 et P5 de la grille. Donnez des faits vérifiables : nombre de tests, couverture mesurée, lien vers la dernière exécution de la CI, commande de lancement.}
+
+\subsection{Tests}
+La suite compte \textbf{47 tests} (\texttt{unittest}), tous verts, pour une couverture de \textbf{91\,\%} des lignes des sept modules de l'application, mesurée avec \texttt{coverage} :
+
+\begin{table}[H]\centering
+\caption{Répartition des tests}\label{tab:tests}
+\small
+\begin{tabularx}{\linewidth}{lrX}
+\toprule
+\textbf{Fichier} & \textbf{Tests} & \textbf{Ce qui est vérifié} \\
+\midrule
+\texttt{test\_incident\_engine.py} & 15 & Décisions du coordinateur avec le vrai modèle : résolution, mémoire, escalades (confiance, sécurité, autorisation), seconde cause cachée, erreur de diagnostic rattrapée, panne programmée ; règles de référence \\
+\texttt{test\_incident\_ml.py} & 15 & Variables, rejet des métriques inexploitables, modèles candidats, classement, abstention, absence de fuite entre apprentissage et test ; routes de l'agent RCAEval (action autorisée, vérification, refus des identifiants invalides, modèle absent) \\
+\texttt{test\_remediation.py} & 9 & Rejeu (bonne action, mauvaise action, panne maintenue), règle de rétablissement, services protégés, boucle complète \\
+\texttt{test\_incident\_api.py} & 6 & Routes, persistance après redémarrage, refus des cibles externes, détection et résolution automatiques par la sonde (intégration) \\
+\texttt{test\_incident\_monitor.py} & 2 & Une alerte par épisode, réarmement, interruption par une erreur HTTP \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les tests d'intégration démarrent de vrais serveurs HTTP locaux ; aucun test n'appelle de service externe.
+
+\begin{lstlisting}[language=bash, caption={Tests et couverture}]
+python -m pip install -r requirements-dev.txt
+python -m coverage run --source=incident_api,incident_lab,incident_engine,incident_monitor,incident_ml,diagnostic_api,remediation -m unittest discover
+python -m coverage report -m
+\end{lstlisting}
+
+\subsection{Intégration continue}
+Le workflow GitHub Actions \texttt{.github/workflows/ci.yml} s'exécute à chaque \emph{push} et \emph{pull request} : installation des dépendances figées, tests et couverture, reproduction complète du pipeline DVC (téléchargement, entraînement, évaluations et seuils de promotion), construction du paquet Python, puis démarrage du conteneur avec une panne programmée. Le test du conteneur vérifie, par des lectures d'API uniquement, que la sonde a détecté la panne et que l'incident est résolu, puis que l'agent RCAEval résout et vérifie l'incident \texttt{re2ob\_checkoutservice\_delay\_1}. Les paquets, les métriques et le modèle sont publiés comme artefacts. Lien vers une exécution réussie : \acompleter[URL de l'exécution GitHub Actions].
+
+\subsection{Conteneurisation et lancement}
+
+\begin{lstlisting}[language=bash, caption={Lancement de l'application}]
+docker compose up --build --wait
+# avec une panne programmee 4 s apres le demarrage :
+$env:INCIDENT_DEMO_AFTER = "4"; docker compose up --build --wait
+\end{lstlisting}
+
+L'image part de \texttt{python:3.11-slim}, installe les dépendances figées avant de copier le code (le cache de construction est conservé quand seul le code change), s'exécute sous un utilisateur non privilégié et déclare un \texttt{HEALTHCHECK} sur \texttt{/api/v1/health}. Elle embarque le modèle promu, ses métriques de test et huit incidents RCAEval de démonstration ; \texttt{.dockerignore} exclut les données complètes et les états locaux. Un volume Compose conserve l'historique SQLite. Les versions sont figées (\texttt{scikit-learn==1.5.2}, \texttt{pandas==2.2.3}, etc.) : un modèle \texttt{joblib} ne se recharge pas de façon fiable avec une autre version de scikit-learn.
+
+\subsection{Suivi des expériences et des données}
+\textbf{DVC.} \texttt{dvc.yaml} enchaîne les étapes \texttt{telechargement\_entrainement}, \texttt{features}, \texttt{entrainement}, \texttt{evaluation\_test} et \texttt{evaluation\_agent} (plus les trois étapes historiques d'évaluation des règles). Chaque étape déclare ses dépendances, ses paramètres (\texttt{params.yaml}) et ses sorties ; \texttt{dvc.lock} fige leurs empreintes. \texttt{python -m dvc repro} ne relance que ce qui a changé, et \texttt{dvc metrics show} affiche toutes les mesures.
+
+\textbf{MLflow.} L'expérience \texttt{incident-it-diagnostic-entraine} enregistre un run par modèle candidat (paramètres, métriques de validation croisée, dont le taux de fausses alertes), un run pour le modèle retenu avec son fichier, et un run d'évaluation sur le test avec le tag \texttt{promoted} et les prédictions cas par cas.
+
+\textbf{Seuils de promotion.} Le modèle n'est livré que s'il atteint, sur le test, au moins 60\,\% de diagnostics exacts, 85\,\% de vrais services dans le top 3, au plus 10\,\% de fausses alertes, et au moins autant de réussites que les règles sur les 40 incidents comparables. La boucle d'action doit résoudre au moins 75\,\% des incidents sans aucune fausse résolution. Sinon l'étape DVC échoue et la CI devient rouge.

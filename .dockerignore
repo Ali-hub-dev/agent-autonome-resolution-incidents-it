@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+**/__pycache__
+data
+!data/sample
+var
+incidents.jsonl
+incidents.sqlite3*
+.coverage
+.dvc
+build
+dist
+*.egg-info

@@ -1,0 +1,10 @@
+{
+  "cases": 60,
+  "resolved_rate": 0.8666666666666667,
+  "escalated_rate": 0.13333333333333333,
+  "escalated_low_confidence": 1,
+  "escalated_verification_failed": 7,
+  "resolved_with_wrong_action": 0,
+  "verification_detects_recovery_rate": 1.0,
+  "verification_false_resolution_rate": 0.0
+}
