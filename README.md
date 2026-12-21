@@ -1,6 +1,19 @@
-# Agent de résolution d’incidents IT
+# Agent autonome de résolution d’incidents IT
 
-Ce laboratoire démarre un vrai service HTTP sur la machine locale. Le scénario `slow` simule l’effet d’une sauvegarde en ajoutant un délai de 550 ms à chaque réponse de `/service`. Le programme mesure ce délai sur le réseau local, diagnostique le scénario, met la sauvegarde simulée en pause et mesure à nouveau le service.
+[![Tests et conteneur](https://github.com/Ali-hub-dev/agent-autonome-resolution-incidents-it/actions/workflows/ci.yml/badge.svg)](https://github.com/Ali-hub-dev/agent-autonome-resolution-incidents-it/actions/workflows/ci.yml)
+
+Un agent qui **détecte** une lenteur sur une boutique en ligne de 12 services, **trouve** le service et le type de panne responsables grâce à un modèle entraîné sur de vraies pannes, **répare** quand l’opérateur l’y autorise, puis **vérifie** le rétablissement. En cas de doute, d’alerte de sécurité ou d’échec, il passe la main à un humain.
+
+**Démarrage rapide** (Python 3.11) :
+
+```powershell
+python -m pip install -r requirements.txt
+python -m uvicorn incident_api:app --host 127.0.0.1 --port 8000
+```
+
+ou `docker compose up --build --wait`. Puis ouvre la [mini-boutique](http://127.0.0.1:8100/) pour déclencher une panne et le [tableau de bord](http://127.0.0.1:8000/) pour suivre l’agent.
+
+Pour comprendre et présenter le projet : [guide de soutenance](GUIDE-SOUTENANCE.md). Pour la méthode et les résultats détaillés : [docs/agent-entraine.md](docs/agent-entraine.md).
 
 ## Agent entraîné sur un dataset Hugging Face
 
@@ -12,6 +25,8 @@ L’agent de diagnostic est **entraîné** sur [RCAEval (Hugging Face, licence M
 | Fausses alertes sur 60 périodes saines | 0 % | — |
 | Incidents résolus et vérifiés (action autorisée) | **52/60** | — |
 | Mauvaise action déclarée résolue | **0** | — |
+
+Sur une **application jamais vue** (apprentissage sur les deux autres systèmes seulement, `evaluate_generalisation.py`), le diagnostic exact tombe à 74 % sur Online Boutique, 76 % sur Sock Shop et 52 % sur Train Ticket (68 services, 26 % de fausses alertes) : c’est la principale limite mesurée.
 
 Pipeline (TP5) : `python -m dvc repro` télécharge les données, calcule les features, entraîne, évalue le diagnostic puis la boucle d’action, et applique les seuils de promotion. Le tableau de bord et `POST /api/v1/diagnostic` exposent l’agent. Méthode, résultats, erreurs et limites : [docs/agent-entraine.md](docs/agent-entraine.md).
 
@@ -53,18 +68,17 @@ L’API est décrite dans [Swagger](http://127.0.0.1:8000/docs). Les simulations
 
 Docker est demandé pour le jalon de semaine 3. Démarre Docker Desktop puis lance `docker compose up --build --wait`. L’adresse du tableau de bord est la même qu’avec Python. Pour essayer les deux modes simultanément, renseigne `$env:INCIDENT_PORT = "8001"` avant de lancer Compose. Le volume Compose conserve les incidents entre deux lancements du conteneur.
 
-### Voir une correction autonome
+### Voir une correction sans clic
 
-Au démarrage de l’API, une sonde interroge environ chaque seconde un serveur de test HTTP dédié sur l’interface locale. Trois réponses HTTP réussies consécutives au-dessus de **250 ms** suffisent à ouvrir un incident. Le coordinateur utilise ces mesures comme point de départ, diagnostique le problème, vérifie l’effet d’une éventuelle correction et enregistre l’incident. Une réponse revenue sous le seuil réarme la sonde pour le prochain incident. L’historique du tableau de bord se met à jour automatiquement.
-
-Pour reproduire le test, lance une application avec une sauvegarde simulée programmée quatre secondes après son démarrage. Tu peux observer le résultat depuis le tableau de bord ou via `GET /api/v1/monitoring`. Aucun clic sur **Lancer la simulation** n’est nécessaire.
+Au démarrage de l’API, la sonde interroge environ chaque seconde la mini-boutique. Trois réponses consécutives au-dessus de **250 ms** ouvrent un incident ; une réponse revenue sous le seuil la réarme. Par défaut, l’agent diagnostique puis attend l’autorisation de l’opérateur. Pour une démonstration entièrement autonome (panne programmée 4 secondes après le démarrage, réparation sans clic) :
 
 ```powershell
 $env:INCIDENT_DEMO_AFTER = "4"
+$env:AUTO_REMEDIATION = "1"
 python -m uvicorn incident_api:app --host 127.0.0.1 --port 8000
 ```
 
-Pour rejouer cette démonstration avec Docker, utilise la même variable avant `docker compose up --build --wait`. L’injection est ponctuelle. Omettre la variable ou la fixer à `0` démarre seulement la surveillance du serveur sain. Garde un seul processus Uvicorn par instance du laboratoire pour avoir un seul serveur surveillé.
+Les mêmes variables fonctionnent avec `docker compose up --build --wait`. Garde un seul processus Uvicorn à la fois pour n’avoir qu’une boutique surveillée.
 
 ## 1. Lancer les tests
 
@@ -84,7 +98,7 @@ python incident_lab.py --scenario disk
 $LASTEXITCODE
 ```
 
-Pour obtenir la couverture locale, exécute `python -m coverage run --source=incident_api,incident_lab,incident_engine,incident_monitor,incident_ml,diagnostic_api,remediation -m unittest discover -v` puis `python -m coverage report -m`. GitHub Actions lance la suite, vérifie la non-régression de RCAEval au seuil actuel de 14 cas et teste une correction autonome dans le conteneur. Le test autonome observe uniquement des routes GET.
+Pour obtenir la couverture locale, exécute `python -m coverage run --source=incident_api,incident_lab,incident_engine,incident_monitor,incident_ml,diagnostic_api,remediation -m unittest discover -v` puis `python -m coverage report -m`. La qualité du code se vérifie avec `python -m ruff check .` (style et bugs probables) et `python -m mypy` (typage). GitHub Actions lance le lint, le typage, les tests, le pipeline DVC complet avec ses seuils de promotion, puis teste dans le conteneur une détection et une réparation automatiques.
 
 | Scénario | Ce que tu dois observer |
 | --- | --- |
@@ -174,3 +188,5 @@ La règle a été élaborée en examinant la première répétition. La deuxièm
 - [Déroulé de soutenance et recette](docs/soutenance.md)
 
 L’équipe complète les identités et les contributions, vérifie les attributions des livrables et reporte les preuves de projet dans son dépôt. Le workflow GitHub Actions est fourni dans `.github/workflows/ci.yml`.
+#   a g e n t - a u t o n o m e - r e s o l u t i o n - i n c i d e n t s - i t  
+ 
